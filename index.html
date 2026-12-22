@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#10191d">
+<title>Peaked Island · Milestone 1</title>
+<style>
+:root{color-scheme:dark;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10191d;color:#eef5f1;touch-action:none}
+#game{position:fixed;inset:0;overflow:hidden;background:linear-gradient(#526b79,#9aa9a5 55%,#34494b)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);pointer-events:none}
+.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.panel{background:rgba(9,18,22,.68);border:1px solid rgba(225,240,235,.18);border-radius:13px;padding:9px 12px;backdrop-filter:blur(9px);box-shadow:0 5px 22px #07101455}
+.brand{font-size:12px;letter-spacing:.16em;font-weight:800}.sub{font-size:10px;color:#b8c9c5;margin-top:3px}
+#status{font-size:11px;color:#d8e6df;text-align:right;line-height:1.5}
+#hint{position:absolute;top:76px;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;color:#edf5ee;max-width:90vw;text-align:center}
+.bottom{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+#stick{width:116px;height:116px;border-radius:50%;border:1px solid #e1eee755;background:#0b171a66;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;left:34px;top:34px;background:#d9e6df88;border:1px solid #fff9;box-shadow:0 3px 10px #0005}
+.actions{display:flex;gap:8px;align-items:flex-end;pointer-events:auto}
+button{font:700 10px inherit;letter-spacing:.05em;color:#f0f6f2;background:#0b171acc;border:1px solid #d8e5dd55;border-radius:12px;padding:13px 12px;min-width:54px;min-height:44px;touch-action:manipulation}
+button:active{background:#36504c}
+#jump{min-width:62px;min-height:62px;border-radius:50%;background:#d9e7dfd9;color:#142321}
+#err{display:none;position:fixed;z-index:10;left:12px;right:12px;top:50%;transform:translateY(-50%);background:#1b2428;border:1px solid #e6a36b;border-radius:14px;padding:18px;box-shadow:0 10px 40px #0009;font-size:13px;line-height:1.5}
+#err strong{display:block;color:#ffc28d;margin-bottom:7px;font-size:16px}
+#err small{color:#c3d0cc}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:#172326;color:#e5eee8;font-size:13px;letter-spacing:.08em}
+#loading span{opacity:.8}
+@media(min-width:700px){#stick{width:140px;height:140px}#nub{left:44px;top:44px}.bottom{left:22px;right:22px;bottom:20px}.top{left:22px;right:22px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading"><span>LOADING PEAKED ISLAND…</span></div>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="brand">PEAKED ISLAND</div><div class="sub">MILESTONE 1 · THE ISLAND</div></div>
+  <div class="panel" id="status">DAY 01 · 08:00<br>FOG ROLLING IN</div>
+ </div>
+ <div class="panel" id="hint">Drag to look · use the stick to move</div>
+ <div class="bottom">
+  <div id="stick"><div id="nub"></div></div>
+  <div class="actions">
+   <button id="cam">CAM</button><button id="run">RUN</button><button id="jump">JUMP</button>
+  </div>
+ </div>
+</div>
+<div id="err"><strong>The 3D engine didn't load</strong><div id="errmsg">Check your internet connection and reload the page.</div><small>This version uses a regular browser script instead of a module import, which should also work when opened from Files on iPhone.</small></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"
+ onerror="document.getElementById('loading').style.display='none';document.getElementById('err').style.display='block';document.getElementById('errmsg').textContent='Could not download Three.js from the CDN. Check your connection, then reload.'"></script>
+<script>
+(function(){
+ const loading=document.getElementById('loading'), err=document.getElementById('err');
+ function fail(msg){loading.style.display='none';err.style.display='block';document.getElementById('errmsg').textContent=msg;}
+ if(!window.THREE){fail('Three.js did not become available. Check internet access and reload.');return;}
+ try{start();}catch(e){fail('Scene error: '+e.message);}
+ function start(){
+  const THREE=window.THREE, root=document.getElementById('game');
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x84989a); scene.fog=new THREE.FogExp2(0x899b9a,.0026);
+  const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,1800);
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65)); renderer.setSize(innerWidth,innerHeight); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12; root.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xc9dce0,0x35433a,2.0));
+  const sun=new THREE.DirectionalLight(0xffe4c2,2.2); sun.position.set(-130,190,100); scene.add(sun);
+  const seaMat=new THREE.MeshStandardMaterial({color:0x244e58,roughness:.34,metalness:.08});
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),seaMat); sea.rotation.x=-Math.PI/2; sea.position.y=-1.8; scene.add(sea);
+  const waterMat=new THREE.MeshStandardMaterial({color:0x356c75,roughness:.23,metalness:.18,transparent:true,opacity:.72});
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),waterMat);water.rotation.x=-Math.PI/2;water.position.y=-1.65;scene.add(water);
+
+  // Procedural, irregular Aleutian island footprint. Terrain is intentionally continuous rather than block-shaped.
+  const W=430,D=260, NX=150,NZ=92, heights=[],positions=[],colors=[],indices=[];
+  function edgeNoise(a){return 1+.045*Math.sin(a*5+1.1)+.025*Math.sin(a*11)+.018*Math.cos(a*17-1);}
+  function heightAt(x,z){
+   const a=Math.atan2(z/130,x/215), r=Math.sqrt((x/215)**2+(z/130)**2)/edgeNoise(a);
+   if(r>1)return -2.5;
+   const coast=Math.max(0,Math.min(1,(1-r)/.19));
+   const ridge=Math.exp(-((x+28)**2/17000+(z+4)**2/4200));
+   const ridge2=Math.exp(-((x-95)**2/9000+(z-38)**2/2800));
+   let h=-1.7+Math.pow(coast,.65)* (7+18*ridge+11*ridge2);
+   h+=2.4*Math.sin(x*.021+z*.013)*Math.sin(z*.031)*coast;
+   h+=1.1*Math.cos(x*.043-z*.018)*coast;
+   return Math.max(-2.5,h);
+  }
+  const vertexColors=[];
+  for(let j=0;j<=NZ;j++)for(let i=0;i<=NX;i++){
+   const x=(i/NX-.5)*W,z=(j/NZ-.5)*D,h=heightAt(x,z);
+   positions.push(x,h,z); heights.push(h);
+   const c=new THREE.Color();
+   if(h<0)c.set(0x303b3a);else if(h<3)c.set(0x4c5146);else if(h<9)c.set(0x58664e);else c.set(0x77796c);
+   const v=.92+.08*Math.sin(x*.08+z*.04);c.multiplyScalar(v);vertexColors.push(c.r,c.g,c.b);
+  }
+  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;indices.push(a,c,b,b,c,d);}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(vertexColors,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,flatShading:false,side:THREE.DoubleSide}));scene.add(land);
+
+  // Dark rocky coastal rim and scattered natural boulders.
+  const rockMat=new THREE.MeshStandardMaterial({color:0x343c3a,roughness:1});
+  const rockLight=new THREE.MeshStandardMaterial({color:0x59605a,roughness:1});
+  const rng=(n)=>{let x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+  for(let k=0;k<190;k++){
+   const a=k/190*Math.PI*2,rr=1.0+.025*Math.sin(a*5);
+   const x=Math.cos(a)*215*rr,z=Math.sin(a)*130*rr;
+   const g=new THREE.DodecahedronGeometry(2.5+rng(k)*6,0);
+   const m=new THREE.Mesh(g,k%3?rockMat:rockLight);m.position.set(x,-.1+rng(k+4)*2,z);m.scale.set(1.3,.7+rng(k+9)*1.4,1.1);m.rotation.set(rng(k+2),rng(k+8)*3,0);scene.add(m);
+  }
+  // Tussock grass clusters, placed only on the island interior.
+  const grassMat=new THREE.MeshStandardMaterial({color:0x687957,roughness:1});
+  const grassMat2=new THREE.MeshStandardMaterial({color:0x87906b,roughness:1});
+  const bladeGeo=new THREE.ConeGeometry(.32,2.2,4); bladeGeo.translate(0,1.1,0);
+  const grass1=new THREE.InstancedMesh(bladeGeo,grassMat,1250),grass2=new THREE.InstancedMesh(bladeGeo,grassMat2,900);
+  const dummy=new THREE.Object3D();let n1=0,n2=0;
+  for(let k=0;k<2150;k++){
+   const x=(rng(k+30)-.5)*390,z=(rng(k+90)-.5)*220,r=Math.sqrt((x/215)**2+(z/130)**2);
+   if(r>.86)continue;const h=heightAt(x,z);if(h<2.5)continue;
+   dummy.position.set(x,h,z);dummy.rotation.y=rng(k+7)*Math.PI;const s=.55+rng(k+8)*1.5;dummy.scale.set(s,s,s);dummy.updateMatrix();
+   if(k%2){grass1.setMatrixAt(n1++,dummy.matrix);}else{grass2.setMatrixAt(n2++,dummy.matrix);}
+  }
+  grass1.count=n1;grass2.count=n2;scene.add(grass1,grass2);
+  // Scrub bushes and low shrubs.
+  const bushMat=new THREE.MeshStandardMaterial({color:0x394b3b,roughness:1});
+  for(let k=0;k<170;k++){
+   const x=(rng(k+401)-.5)*365,z=(rng(k+601)-.5)*200,r=Math.sqrt((x/215)**2+(z/130)**2);
+   const h=heightAt(x,z);if(r>.82||h<3)continue;
+   const b=new THREE.Mesh(new THREE.IcosahedronGeometry(1.6+rng(k+2)*2.3,1),bushMat);b.position.set(x,h+1,z);b.scale.set(1.4,.7,1);scene.add(b);
+  }
+  // A shallow cave-like dark opening on the western ridge.
+  const cave=new THREE.Mesh(new THREE.CircleGeometry(5,24),new THREE.MeshBasicMaterial({color:0x111819}));cave.position.set(-148,5,-8);cave.rotation.y=Math.PI/2;scene.add(cave);
+  // Weathered wreck fragments near the shore.
+  const wood=new THREE.MeshStandardMaterial({color:0x55483a,roughness:1});
+  for(let k=0;k<9;k++){const log=new THREE.Mesh(new THREE.BoxGeometry(2.2+rng(k)*5,.45,.55),wood);log.position.set(75+k*2,-.9,88+k*2.7);log.rotation.y=rng(k+8)*1.8;log.rotation.z=.08;scene.add(log);}
+  // Distant sea haze, no other landmass.
+  const horizon=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),new THREE.MeshBasicMaterial({color:0x87999a,side:THREE.BackSide}));scene.add(horizon);
+
+  const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,1.1,4,8),new THREE.MeshStandardMaterial({color:0x343d3d,roughness:1}));body.position.y=1.05;player.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),new THREE.MeshStandardMaterial({color:0xb78f73,roughness:1}));head.position.y=2.05;player.add(head);
+  player.position.set(0,heightAt(0,0)+.3,0);scene.add(player);
+  let yaw=0,pitch=-.13,camMode=0,run=false,jump=0,velY=0,clock=0;
+  camera.position.set(0,player.position.y+5,11);
+  function placeCamera(){
+   const dist=camMode?3.2:8.2, height=camMode?2.3:4.4;
+   const target=new THREE.Vector3(player.position.x,player.position.y+1.4,player.position.z);
+   const offset=new THREE.Vector3(Math.sin(yaw)*dist,height,Math.cos(yaw)*dist);
+   camera.position.lerp(target.clone().add(offset),.13);camera.lookAt(target);
+  }
+  let moveX=0,moveY=0,dragging=false,lastX=0,lastY=0;
+  const stick=document.getElementById('stick'),nub=document.getElementById('nub');
+  function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=39,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max;}moveX=dx/max;moveY=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`;}
+  stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);stickMove(e);});
+  stick.addEventListener('pointermove',e=>{if(e.buttons)stickMove(e);});
+  function resetStick(){moveX=moveY=0;nub.style.transform='';}
+  stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});
+  window.addEventListener('pointerup',()=>dragging=false);
+  window.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch=Math.max(-.55,Math.min(.35,pitch-dy*.002));});
+  document.getElementById('run').onclick=()=>{run=!run;document.getElementById('run').style.background=run?'#45635b':'#0b171acc';};
+  document.getElementById('cam').onclick=()=>{camMode=1-camMode;};
+  document.getElementById('jump').onclick=()=>{if(player.position.y-heightAt(player.position.x,player.position.z)<.7)velY=7;};
+  const status=document.getElementById('status'),hint=document.getElementById('hint');
+  let last=performance.now();
+  function animate(now){
+   requestAnimationFrame(animate);const dt=Math.min(.04,(now-last)/1000);last=now;clock+=dt;
+   const speed=run?13:6.5,forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+   player.position.addScaledVector(forward,-moveY*speed*dt);player.position.addScaledVector(right,moveX*speed*dt);
+   const maxR=Math.sqrt((player.position.x/210)**2+(player.position.z/125)**2);if(maxR>.94){player.position.x*=.94/maxR;player.position.z*=.94/maxR;}
+   const ground=heightAt(player.position.x,player.position.z);velY-=18*dt;player.position.y+=velY*dt;if(player.position.y<ground+.25){player.position.y=ground+.25;velY=0;}
+   player.rotation.y=yaw;
+   water.position.y=-1.65+Math.sin(clock*.45)*.12;waterMat.opacity=.68+Math.sin(clock*.8)*.04;
+   sun.position.x=-130+Math.sin(clock*.025)*50;
+   const hour=(8+clock/55)%24,hh=Math.floor(hour),mm=Math.floor((hour-hh)*60);
+   status.innerHTML='DAY 01 · '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'<br>'+ (hour<10?'FOG ROLLING IN':hour<17?'WIND FROM THE WEST':'LIGHT FADING');
+   placeCamera();renderer.render(scene,camera);
+  }
+  requestAnimationFrame(animate);loading.style.display='none';hint.textContent='Drag anywhere to look · move with the stick';
+  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65));});
+ }
+})();
+</script>
+</body>
+</html>
